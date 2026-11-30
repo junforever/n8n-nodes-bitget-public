@@ -1,6 +1,6 @@
 # n8n-nodes-bitget-public
 
-This is an n8n community node for reading public market data from the [Bitget API v3](https://www.bitget.com/api-doc/common/intro) without requiring API keys or credentials.
+This is an n8n community node package for reading public market data and receiving real-time price alerts from the [Bitget API v3](https://www.bitget.com/api-doc/common/intro) without requiring API keys or credentials.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/sustainable-use-license/) workflow automation platform.
 
@@ -14,13 +14,20 @@ npm install n8n-nodes-bitget-public
 
 ## Credentials
 
-No credentials are required. This node only accesses Bitget public REST API v3 endpoints (`https://api.bitget.com/api/v3/market/*`).
+No credentials are required. Both nodes in this package only access Bitget public API v3 REST (`https://api.bitget.com/api/v3/market/*`) and WebSocket (`wss://ws.bitget.com/v3/ws/public`) endpoints.
 
-## Operations
+## Included Nodes
 
-### Market
+1. **Bitget Public** (`bitgetPublic`): Action node for querying current prices and closed candlesticks.
+2. **Bitget Public Trigger** (`bitgetPublicTrigger`): Real-time WebSocket trigger node for price alert rules.
 
 All timestamped outputs include both UTC ISO-8601 fields (`*Iso`) and workflow-timezone ISO-8601 fields (`*Workflow`) formatted using the workflow's configured timezone in n8n (via `this.getTimezone()`, defaulting to `UTC`, with millisecond precision and explicit numeric `±HH:MM` offset).
+
+---
+
+## Bitget Public (Action Node)
+
+### Market
 
 #### Get Current Price
 
@@ -119,11 +126,48 @@ Retrieves the most recently **closed** OHLCV candlestick for a selected asset an
 | `baseVolume` | `number` | Trading volume in base currency |
 | `quoteVolume` | `number` | Trading volume in quote currency |
 
+---
+
+## Bitget Public Trigger (Real-Time WebSocket Trigger Node)
+
+Monitors up to **20 price alert rules** in real time over a single Bitget API v3 public WebSocket connection (`wss://ws.bitget.com/v3/ws/public`) with automatic heartbeat (`ping`/`pong`) and exponential backoff reconnection.
+
+### Configuration
+
+- **Market**: Market category to monitor (`Crypto` in v1).
+- **Product Type**: `Spot` or `Futures`.
+- **Quote Currency**: `USDT` or `USDC`.
+- **Price Alerts** (up to 20 rules per trigger):
+  - **Enabled**: Toggle a rule on or off without deleting it. Disabled rules are ignored when subscribing.
+  - **Asset Name or ID**: Asset to monitor (dynamically loaded for the selected Market, Product Type, and Quote Currency).
+  - **Condition**: `Crosses Above (>=)` or `Crosses Below (<=)`.
+  - **Target Price**: Positive numeric price threshold (up to 8 decimal places).
+  - **Trigger Mode**:
+    - **Crossing**: Establishes a baseline from the first live tick, then triggers each time the price crosses the target from the opposite side, respecting **Cooldown (Seconds)**.
+    - **Once**: Triggers as soon as the price satisfies the condition, then marks the rule complete until the workflow is saved or reactivated. Automatically unsubscribes symbols with no remaining active rules and closes the stream once all enabled rules complete.
+  - **Cooldown (Seconds)** (shown in **Crossing** mode): Minimum number of seconds before the same rule can trigger again (minimum `1` second, default `60`).
+
+### Output Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ruleId` | `string` | Rule identifier (e.g. `alert-1`) |
+| `symbol` | `string` | Bitget v3 symbol that triggered the alert |
+| `category` | `string` | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`) |
+| `market` | `string` | Selected market key (e.g. `crypto`) |
+| `condition` | `string` | Triggered condition (`above` or `below`) |
+| `targetPrice` | `number` | Configured target price threshold |
+| `price` | `number` | Live price that triggered the alert |
+| `triggerMode` | `string` | Trigger mode (`crossing` or `once`) |
+| `timestamp` | `number` | Tick timestamp in Unix milliseconds |
+| `timestampIso` | `string` | Tick timestamp in ISO 8601 UTC format |
+| `timestampWorkflow` | `string` | Tick timestamp in the workflow's configured timezone (`±HH:MM`) |
+
 ## Compatibility
 
 - Built for n8n 3.0+ with `@n8n/node-cli` and `n8nNodesApiVersion: 1`.
-- Supports `usableAsTool: true` for AI agent workflows.
-- Zero external runtime dependencies.
+- Action node supports `usableAsTool: true` for AI agent workflows.
+- Zero external runtime dependencies (uses Node's native `WebSocket` and `Intl.DateTimeFormat`).
 
 ## Development
 
@@ -149,11 +193,15 @@ npm test
 
 ## Architecture
 
+- `nodes/BitgetPublic/BitgetPublic.node.ts`: Action node entry point.
+- `nodes/BitgetPublic/BitgetPublicTrigger.node.ts`: Real-time WebSocket price alert trigger node.
 - `nodes/BitgetPublic/config/markets.ts`: Extensible market registry mapping markets, product types, quote currencies, Bitget categories, and candle interval mappings.
-- `nodes/BitgetPublic/transport/bitgetApi.ts`: Thin Bitget v3 HTTP transport layer using `this.helpers.httpRequest` and `NodeApiError`.
+- `nodes/BitgetPublic/transport/bitgetApi.ts`: Thin Bitget v3 REST transport layer using `this.helpers.httpRequest` and `NodeApiError`.
+- `nodes/BitgetPublic/transport/bitgetWs.ts`: Bitget v3 public WebSocket ticker stream with heartbeat, dynamic unsubscription, and exponential backoff reconnect.
 - `nodes/BitgetPublic/methods/loadOptions.ts`: Dynamic dropdown loaders (`getProductTypes`, `getQuoteCoins`, `getAssets`).
 - `nodes/BitgetPublic/utils/async.ts`: Reusable bounded concurrency (`mapWithConcurrency`) and exponential backoff retry (`withRetry`, `isTransientBitgetError`) helpers.
 - `nodes/BitgetPublic/utils/candles.ts`: Pure candle boundary, open/closed selection, and parsing utilities.
+- `nodes/BitgetPublic/utils/priceAlerts.ts`: Pure price alert rule evaluator (`Crossing`, `Once`, cooldowns, symbol completion tracking).
 - `nodes/BitgetPublic/utils/timezone.ts`: Native `Intl.DateTimeFormat` workflow timezone formatter.
 - `nodes/BitgetPublic/actions/market/`: Resource, shared market-asset selector fields (`sharedFields.ts`), and per-operation modules (`index.ts`, `getCurrentPrice.operation.ts`, `getManyCurrentPrices.operation.ts`, `getLastClosedCandle.operation.ts`).
 - `nodes/BitgetPublic/actions/router.ts`: Centralized execution router with `continueOnFail` and paired item metadata support.

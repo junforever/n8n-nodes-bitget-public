@@ -36,7 +36,8 @@
 		"n8nNodesApiVersion": 1,
 		"strict": true,
 		"nodes": [
-			"dist/nodes/BitgetPublic/BitgetPublic.node.js"
+			"dist/nodes/BitgetPublic/BitgetPublic.node.js",
+			"dist/nodes/BitgetPublic/BitgetPublicTrigger.node.js"
 		]
 	},
     "devDependencies": {
