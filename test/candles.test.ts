@@ -1,14 +1,33 @@
 // eslint-disable-next-line @n8n/community-nodes/no-restricted-imports
 import assert from 'node:assert/strict';
 // eslint-disable-next-line @n8n/community-nodes/no-restricted-imports
+import { registerHooks } from 'node:module';
+// eslint-disable-next-line @n8n/community-nodes/no-restricted-imports
 import { describe, it } from 'node:test';
 
 import type { RawBitgetCandle } from '../nodes/BitgetPublic/transport/bitgetApi.ts';
-import {
+import type * as CandlesModule from '../nodes/BitgetPublic/utils/candles.ts';
+
+// Allow Node's native TS runner to resolve extensionless relative TS imports inside nodes/.
+registerHooks({
+	resolve(specifier, context, nextResolve) {
+		if (
+			(specifier.startsWith('./') || specifier.startsWith('../')) &&
+			!/\.[a-z]+$/i.test(specifier)
+		) {
+			return nextResolve(`${specifier}.ts`, context);
+		}
+		return nextResolve(specifier, context);
+	},
+});
+
+const {
 	getCandleNextOpenTimeMs,
 	parseCandle,
+	parseOpenCandleRange,
+	selectCurrentOpenCandle,
 	selectLastClosedCandle,
-} from '../nodes/BitgetPublic/utils/candles.ts';
+} = (await import('../nodes/BitgetPublic/utils/candles.ts')) as typeof CandlesModule;
 
 function makeCandle(
 	openIso: string,
@@ -292,8 +311,66 @@ describe('selectLastClosedCandle', () => {
 	});
 });
 
+describe('selectCurrentOpenCandle', () => {
+	it('returns the currently open candle when present', () => {
+		const candles = [
+			makeCandle('2026-11-30T11:00:00.000Z'),
+			makeCandle('2026-11-30T12:00:00.000Z'),
+		];
+		const selected = selectCurrentOpenCandle(
+			candles,
+			'1H',
+			Date.parse('2026-11-30T12:03:00.000Z'),
+		);
+		assert.ok(selected !== null);
+		assert.equal(Number(selected[0]), Date.parse('2026-11-30T12:00:00.000Z'));
+	});
+
+	it('handles unsorted input arrays defensively', () => {
+		const candles = [
+			makeCandle('2026-11-30T12:00:00.000Z'),
+			makeCandle('2026-11-30T11:00:00.000Z'),
+		];
+		const selected = selectCurrentOpenCandle(
+			candles,
+			'1H',
+			Date.parse('2026-11-30T12:45:00.000Z'),
+		);
+		assert.ok(selected !== null);
+		assert.equal(Number(selected[0]), Date.parse('2026-11-30T12:00:00.000Z'));
+	});
+
+	it('returns null when only closed candles exist or input is empty', () => {
+		const closedOnly = [
+			makeCandle('2026-11-26T00:00:00.000Z'),
+			makeCandle('2026-11-27T00:00:00.000Z'),
+		];
+		assert.equal(
+			selectCurrentOpenCandle(closedOnly, '1Dutc', Date.parse('2026-11-28T14:00:00.000Z')),
+			null,
+		);
+		assert.equal(
+			selectCurrentOpenCandle([], '1H', Date.parse('2026-11-30T12:10:00.000Z')),
+			null,
+		);
+	});
+
+	it('treats exact open boundary as open and exact close boundary as not open', () => {
+		const candles = [makeCandle('2026-11-30T12:00:00.000Z')];
+		const exactOpen = Date.parse('2026-11-30T12:00:00.000Z');
+		const exactClose = Date.parse('2026-11-30T13:00:00.000Z');
+
+		const atOpen = selectCurrentOpenCandle(candles, '1H', exactOpen);
+		assert.ok(atOpen !== null);
+		assert.equal(Number(atOpen[0]), exactOpen);
+
+		const atClose = selectCurrentOpenCandle(candles, '1H', exactClose);
+		assert.equal(atClose, null);
+	});
+});
+
 describe('parseCandle', () => {
-	it('parses OHLCV numeric values and formats ISO timestamps accurately', () => {
+	it('parses OHLCV numeric values, ISO timestamps, and workflow timezone timestamps accurately', () => {
 		const raw = makeCandle('2025-11-30T11:00:00.000Z', [
 			'91234.5',
 			'92000.25',
@@ -320,6 +397,8 @@ describe('parseCandle', () => {
 			closeTime: Date.parse('2025-11-30T11:59:59.999Z'),
 			openTimeIso: '2025-11-30T11:00:00.000Z',
 			closeTimeIso: '2025-11-30T11:59:59.999Z',
+			openTimeWorkflow: '2025-11-30T11:00:00.000+00:00',
+			closeTimeWorkflow: '2025-11-30T11:59:59.999+00:00',
 			open: 91234.5,
 			high: 92000.25,
 			low: 90800.1,
@@ -327,6 +406,17 @@ describe('parseCandle', () => {
 			baseVolume: 123.456,
 			quoteVolume: 11298765.43,
 		});
+
+		const bogotaResult = parseCandle(raw, {
+			symbol: 'BTCUSDT',
+			category: 'SPOT',
+			market: 'crypto',
+			timeframe: '1H',
+			bitgetInterval: '1H',
+			timezone: 'America/Bogota',
+		});
+		assert.equal(bogotaResult.openTimeWorkflow, '2025-11-30T06:00:00.000-05:00');
+		assert.equal(bogotaResult.closeTimeWorkflow, '2025-11-30T06:59:59.999-05:00');
 	});
 
 	it('throws on non-finite or empty numeric strings', () => {
@@ -355,5 +445,43 @@ describe('parseCandle', () => {
 				),
 			/Invalid numeric value for 'close'/,
 		);
+	});
+});
+
+describe('parseOpenCandleRange', () => {
+	it('parses high, low, open timestamp, ISO, and workflow timezone timestamp', () => {
+		const raw = makeCandle('2026-11-30T15:00:00.000Z', [
+			'91000',
+			'92500.5',
+			'90400.25',
+			'91800',
+			'50',
+			'4550000',
+		]);
+
+		assert.deepEqual(parseOpenCandleRange(raw, 'America/Bogota'), {
+			high: 92500.5,
+			low: 90400.25,
+			candleOpenTime: Date.parse('2026-11-30T15:00:00.000Z'),
+			candleOpenTimeIso: '2026-11-30T15:00:00.000Z',
+			candleOpenTimeWorkflow: '2026-11-30T10:00:00.000-05:00',
+		});
+
+		assert.equal(
+			parseOpenCandleRange(raw).candleOpenTimeWorkflow,
+			'2026-11-30T15:00:00.000+00:00',
+		);
+	});
+
+	it('throws on invalid high or low values', () => {
+		const badHigh = makeCandle('2026-11-30T15:00:00.000Z', [
+			'100',
+			'NaN',
+			'90',
+			'95',
+			'10',
+			'1000',
+		]);
+		assert.throws(() => parseOpenCandleRange(badHigh), /Invalid numeric value for 'high'/);
 	});
 });

@@ -31,6 +31,27 @@ export interface BitgetInstrument {
 
 export type RawBitgetCandle = [string, string, string, string, string, string, string];
 
+export interface BitgetTicker {
+	symbol: string;
+	category: string;
+	ts: string;
+	lastPrice: string;
+	openPrice24h?: string;
+	highPrice24h?: string;
+	lowPrice24h?: string;
+	ask1Price?: string;
+	bid1Price?: string;
+	bid1Size?: string;
+	ask1Size?: string;
+	price24hPcnt?: string;
+	volume24h?: string;
+	turnover24h?: string;
+	indexPrice?: string;
+	markPrice?: string;
+	fundingRate?: string;
+	openInterest?: string;
+}
+
 export async function bitgetPublicRequest<T>(
 	this: IExecuteFunctions | ILoadOptionsFunctions,
 	endpoint: string,
@@ -102,4 +123,44 @@ export async function fetchCandles(
 	return bitgetPublicRequest.call(this, '/api/v3/market/candles', qs) as Promise<
 		BitgetApiResponse<RawBitgetCandle[]>
 	>;
+}
+
+export async function fetchTicker(
+	this: IExecuteFunctions,
+	params: {
+		category: BitgetCategory;
+		symbol: string;
+	},
+): Promise<BitgetApiResponse<BitgetTicker>> {
+	const response = (await bitgetPublicRequest.call(this, '/api/v3/market/tickers', {
+		category: params.category,
+		symbol: params.symbol,
+	})) as BitgetApiResponse<BitgetTicker[]>;
+
+	const ticker = Array.isArray(response.data) ? response.data[0] : undefined;
+	if (!ticker) {
+		throw new NodeApiError(this.getNode(), response as unknown as JsonObject, {
+			message: `No ticker data returned for symbol '${params.symbol}' in '${params.category}'`,
+			description: 'Verify that the selected asset is online and actively traded on Bitget.',
+		});
+	}
+
+	return {
+		...response,
+		data: ticker,
+	};
+}
+
+export async function fetchTickers(
+	this: IExecuteFunctions,
+	category: BitgetCategory,
+): Promise<BitgetApiResponse<BitgetTicker[]>> {
+	const response = (await bitgetPublicRequest.call(this, '/api/v3/market/tickers', {
+		category,
+	})) as BitgetApiResponse<BitgetTicker[]>;
+
+	return {
+		...response,
+		data: Array.isArray(response.data) ? response.data : [],
+	};
 }

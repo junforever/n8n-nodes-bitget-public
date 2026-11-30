@@ -20,6 +20,73 @@ No credentials are required. This node only accesses Bitget public REST API v3 e
 
 ### Market
 
+All timestamped outputs include both UTC ISO-8601 fields (`*Iso`) and workflow-timezone ISO-8601 fields (`*Workflow`) formatted using the workflow's configured timezone in n8n (via `this.getTimezone()`, defaulting to `UTC`, with millisecond precision and explicit numeric `±HH:MM` offset).
+
+#### Get Current Price
+
+Retrieves the latest traded market price for a selected asset from `/api/v3/market/tickers`, and optionally enriches it in parallel with the high and low price reached so far during the current open candlestick from `/api/v3/market/candles`.
+
+- **Market**: Market category to query (`Crypto` in v1; structured via a market registry to support future asset classes).
+- **Product Type**: `Spot` or `Futures`.
+- **Quote Currency**: `USDT` or `USDC`.
+- **Asset**: Dynamically loaded from `/api/v3/market/instruments` for the selected market, product type, and quote currency. Stores the exact Bitget v3 symbol (for example, `BTCUSDT` on Spot/USDT-Futures and `BTCPERP` on USDC-Futures).
+- **Include High & Low**: When enabled, also returns the high, low, and open timestamp of the currently open candle for the selected timeframe.
+- **Current Timeframe** (shown when **Include High & Low** is enabled): `15 Minutes` (`15m`), `30 Minutes` (`30m`), `1 Hour` (`1H`), `4 Hours` (`4H`), `1 Day` (`1Dutc`), `1 Week` (`1Wutc`), or `1 Month` (`1Mutc`).
+
+##### Output Fields
+
+| Field | Type | Condition | Description |
+| --- | --- | --- | --- |
+| `symbol` | `string` | Always | Bitget v3 symbol (e.g. `BTCUSDT`, `BTCPERP`) |
+| `category` | `string` | Always | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`) |
+| `market` | `string` | Always | Selected market key (e.g. `crypto`) |
+| `price` | `number` | Always | Latest traded price (`lastPrice`) |
+| `timestamp` | `number` | Always | Ticker timestamp in Unix milliseconds |
+| `timestampIso` | `string` | Always | Ticker timestamp in ISO 8601 UTC format |
+| `timestampWorkflow` | `string` | Always | Ticker timestamp in the workflow's configured timezone (`±HH:MM`) |
+| `timeframe` | `string` | When **Include High & Low** is enabled | Selected timeframe key (e.g. `15m`, `1H`, `1D`) |
+| `bitgetInterval` | `string` | When **Include High & Low** is enabled | Interval sent to Bitget API v3 (e.g. `15m`, `1H`, `1Dutc`) |
+| `high` | `number \| null` | When **Include High & Low** is enabled | Highest price reached in the current open candle (`null` if no candle is currently open) |
+| `low` | `number \| null` | When **Include High & Low** is enabled | Lowest price reached in the current open candle (`null` if no candle is currently open) |
+| `candleOpenTime` | `number \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in Unix milliseconds |
+| `candleOpenTimeIso` | `string \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in ISO 8601 UTC format |
+| `candleOpenTimeWorkflow` | `string \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in the workflow's configured timezone (`±HH:MM`) |
+
+#### Get Many Current Prices
+
+Retrieves the latest traded market prices for up to **10 assets** in a single batch call to `/api/v3/market/tickers`, and optionally enriches each asset with its current open candle high and low via bounded concurrency (`5` concurrent requests) and automatic exponential backoff retries (`3` attempts on transient `429` / `5xx` / network errors).
+
+- **Rate Limit Protection**: Capped at **10 assets per request** to stay safely within Bitget API's `20 req/s` rate limit (selecting more than 10 assets returns a clear validation error).
+- **Per-Asset Availability**: Returns **one n8n output item per requested asset** in selection order. If an individual asset is missing or its candle lookup fails after retries, that item is returned with `available: false` and a descriptive `message` without aborting the remaining assets.
+
+- **Market**: Market category to query (`Crypto` in v1).
+- **Product Type**: `Spot` or `Futures`.
+- **Quote Currency**: `USDT` or `USDC`.
+- **Asset Names or IDs**: Multi-select list (or comma-separated expression) of up to 10 assets.
+- **Include High & Low**: When enabled, fetches each asset's current open candle high and low.
+- **Current Timeframe** (shown when **Include High & Low** is enabled): `15 Minutes` (`15m`), `30 Minutes` (`30m`), `1 Hour` (`1H`), `4 Hours` (`4H`), `1 Day` (`1Dutc`), `1 Week` (`1Wutc`), or `1 Month` (`1Mutc`).
+
+##### Output Fields (per item)
+
+| Field | Type | Condition | Description |
+| --- | --- | --- | --- |
+| `symbol` | `string` | Always | Requested Bitget v3 symbol |
+| `category` | `string` | Always | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`) |
+| `market` | `string` | Always | Selected market key (e.g. `crypto`) |
+| `available` | `boolean` | Always | `true` if market data was retrieved, `false` if unavailable |
+| `message` | `string` | When `available: false` | Reason the asset could not be retrieved |
+| `price` | `number` | When `available: true` | Latest traded price (`lastPrice`) |
+| `timestamp` | `number` | When `available: true` | Ticker timestamp in Unix milliseconds |
+| `timestampIso` | `string` | When `available: true` | Ticker timestamp in ISO 8601 UTC format |
+| `timestampWorkflow` | `string` | When `available: true` | Ticker timestamp in the workflow's configured timezone (`±HH:MM`) |
+| `timeframe` | `string` | When `available: true` and **Include High & Low** is enabled | Selected timeframe key |
+| `bitgetInterval` | `string` | When `available: true` and **Include High & Low** is enabled | Interval sent to Bitget API v3 |
+| `high` | `number \| null` | When `available: true` and **Include High & Low** is enabled | Highest price reached in the current open candle |
+| `low` | `number \| null` | When `available: true` and **Include High & Low** is enabled | Lowest price reached in the current open candle |
+| `candleOpenTime` | `number \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in Unix milliseconds |
+| `candleOpenTimeIso` | `string \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in ISO 8601 UTC format |
+| `candleOpenTimeWorkflow` | `string \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in the workflow's configured timezone (`±HH:MM`) |
+
 #### Get Last Closed Candle
 
 Retrieves the most recently **closed** OHLCV candlestick for a selected asset and timeframe, automatically filtering out any still-open in-progress candle based on Bitget server time (`requestTime`).
@@ -43,6 +110,8 @@ Retrieves the most recently **closed** OHLCV candlestick for a selected asset an
 | `closeTime` | `number` | Candle close timestamp in Unix milliseconds (`nextOpenTime - 1`) |
 | `openTimeIso` | `string` | Candle open timestamp in ISO 8601 UTC format |
 | `closeTimeIso` | `string` | Candle close timestamp in ISO 8601 UTC format |
+| `openTimeWorkflow` | `string` | Candle open timestamp in the workflow's configured timezone (`±HH:MM`) |
+| `closeTimeWorkflow` | `string` | Candle close timestamp in the workflow's configured timezone (`±HH:MM`) |
 | `open` | `number` | Opening price |
 | `high` | `number` | Highest price |
 | `low` | `number` | Lowest price |
@@ -83,8 +152,10 @@ npm test
 - `nodes/BitgetPublic/config/markets.ts`: Extensible market registry mapping markets, product types, quote currencies, Bitget categories, and candle interval mappings.
 - `nodes/BitgetPublic/transport/bitgetApi.ts`: Thin Bitget v3 HTTP transport layer using `this.helpers.httpRequest` and `NodeApiError`.
 - `nodes/BitgetPublic/methods/loadOptions.ts`: Dynamic dropdown loaders (`getProductTypes`, `getQuoteCoins`, `getAssets`).
-- `nodes/BitgetPublic/utils/candles.ts`: Pure candle boundary and parsing utilities.
-- `nodes/BitgetPublic/actions/market/`: Resource and per-operation modules (`index.ts`, `getLastClosedCandle.operation.ts`).
+- `nodes/BitgetPublic/utils/async.ts`: Reusable bounded concurrency (`mapWithConcurrency`) and exponential backoff retry (`withRetry`, `isTransientBitgetError`) helpers.
+- `nodes/BitgetPublic/utils/candles.ts`: Pure candle boundary, open/closed selection, and parsing utilities.
+- `nodes/BitgetPublic/utils/timezone.ts`: Native `Intl.DateTimeFormat` workflow timezone formatter.
+- `nodes/BitgetPublic/actions/market/`: Resource, shared market-asset selector fields (`sharedFields.ts`), and per-operation modules (`index.ts`, `getCurrentPrice.operation.ts`, `getManyCurrentPrices.operation.ts`, `getLastClosedCandle.operation.ts`).
 - `nodes/BitgetPublic/actions/router.ts`: Centralized execution router with `continueOnFail` and paired item metadata support.
 
 ## Resources
@@ -95,15 +166,3 @@ npm test
 ## License
 
 [MIT](https://github.com/junforever/n8n-nodes-bitget-public/blob/main/LICENSE.md)
-
-## Troubleshooting
-
-### Corrupted `npx` cache when running `npm run dev` (Windows)
-
-If `npm run dev` fails on startup with missing modules (for example, `Cannot find module 'moment'`) after an interrupted or incompatible Node.js install, delete the cached `npx` `n8n` folder and re-run `npm run dev` using Node 24:
-
-```powershell
-Remove-Item -Recurse -Force "$env:LOCALAPPDATA\npm-cache\_npx\83f51bd5dfda7e85"
-```
-
-> Note: The hash folder name (`83f51bd5dfda7e85`) is generated by `npx` for the `n8n@latest` package and may differ on another machine. Deleting it forces `npx` to perform a clean reinstall on the next `npm run dev`.
