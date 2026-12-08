@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-bitget-public",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "description": "n8n community node for reading public market data from the Bitget API v3",
     "license": "MIT",
     "homepage": "https://github.com/junforever/n8n-nodes-bitget-public#readme",
