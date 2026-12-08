@@ -24,7 +24,7 @@ No credentials are required. Both nodes in this package only access Bitget publi
 All timestamped outputs include both UTC ISO-8601 fields (`*Iso`) and workflow-timezone ISO-8601 fields (`*Workflow`) formatted using the workflow's configured timezone in n8n (via `this.getTimezone()`, defaulting to `UTC`, with millisecond precision and explicit numeric `±HH:MM` offset).
 
 > [!IMPORTANT]
-> **Read-only Executions view warning (`The value "..." is not supported!`)**: When inspecting past workflow runs in n8n's read-only **Executions** view, dynamically loaded dropdown fields (**Product Type**, **Quote Currency**, and **Asset**) may display a warning icon. This occurs because n8n does not execute `loadOptionsMethod` in the read-only Executions viewer (to avoid making live API calls when reviewing past runs), leaving the dropdown option list empty during UI validation. This warning is purely cosmetic, does **not** affect workflow execution or output data, and disappears when editing the node in the workflow editor.
+> **Executions view warning (`The value "..." is not supported!`)**: When inspecting past workflow runs in n8n's read-only **Executions** view, dynamically loaded dropdown fields (**Product Type**, **Quote Currency**, and **Asset**) may display a warning icon. This occurs because n8n does not execute `loadOptionsMethod` in the read-only Executions viewer (to avoid making live API calls when reviewing past runs), leaving the dropdown option list empty during UI validation. This warning is purely cosmetic, does **not** affect workflow execution or output data, and disappears when editing the node in the workflow editor.
 
 ---
 
@@ -45,22 +45,22 @@ Retrieves the latest traded market price for a selected asset from `/api/v3/mark
 
 ##### Output Fields
 
-| Field | Type | Condition | Description |
-| --- | --- | --- | --- |
-| `symbol` | `string` | Always | Bitget v3 symbol (e.g. `BTCUSDT`, `BTCPERP`) |
-| `category` | `string` | Always | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`) |
-| `market` | `string` | Always | Selected market key (e.g. `crypto`) |
-| `price` | `number` | Always | Latest traded price (`lastPrice`) |
-| `timestamp` | `number` | Always | Ticker timestamp in Unix milliseconds |
-| `timestampIso` | `string` | Always | Ticker timestamp in ISO 8601 UTC format |
-| `timestampWorkflow` | `string` | Always | Ticker timestamp in the workflow's configured timezone (`±HH:MM`) |
-| `timeframe` | `string` | When **Include High & Low** is enabled | Selected timeframe key (e.g. `15m`, `1H`, `1D`) |
-| `bitgetInterval` | `string` | When **Include High & Low** is enabled | Interval sent to Bitget API v3 (e.g. `15m`, `1H`, `1Dutc`) |
-| `high` | `number \| null` | When **Include High & Low** is enabled | Highest price reached in the current open candle (`null` if no candle is currently open) |
-| `low` | `number \| null` | When **Include High & Low** is enabled | Lowest price reached in the current open candle (`null` if no candle is currently open) |
-| `candleOpenTime` | `number \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in Unix milliseconds |
-| `candleOpenTimeIso` | `string \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in ISO 8601 UTC format |
-| `candleOpenTimeWorkflow` | `string \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in the workflow's configured timezone (`±HH:MM`) |
+| Field                    | Type             | Condition                              | Description                                                                              |
+| ------------------------ | ---------------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `symbol`                 | `string`         | Always                                 | Bitget v3 symbol (e.g. `BTCUSDT`, `BTCPERP`)                                             |
+| `category`               | `string`         | Always                                 | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`)                              |
+| `market`                 | `string`         | Always                                 | Selected market key (e.g. `crypto`)                                                      |
+| `price`                  | `number`         | Always                                 | Latest traded price (`lastPrice`)                                                        |
+| `timestamp`              | `number`         | Always                                 | Ticker timestamp in Unix milliseconds                                                    |
+| `timestampIso`           | `string`         | Always                                 | Ticker timestamp in ISO 8601 UTC format                                                  |
+| `timestampWorkflow`      | `string`         | Always                                 | Ticker timestamp in the workflow's configured timezone (`±HH:MM`)                        |
+| `timeframe`              | `string`         | When **Include High & Low** is enabled | Selected timeframe key (e.g. `15m`, `1H`, `1D`)                                          |
+| `bitgetInterval`         | `string`         | When **Include High & Low** is enabled | Interval sent to Bitget API v3 (e.g. `15m`, `1H`, `1Dutc`)                               |
+| `high`                   | `number \| null` | When **Include High & Low** is enabled | Highest price reached in the current open candle (`null` if no candle is currently open) |
+| `low`                    | `number \| null` | When **Include High & Low** is enabled | Lowest price reached in the current open candle (`null` if no candle is currently open)  |
+| `candleOpenTime`         | `number \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in Unix milliseconds                                 |
+| `candleOpenTimeIso`      | `string \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in ISO 8601 UTC format                               |
+| `candleOpenTimeWorkflow` | `string \| null` | When **Include High & Low** is enabled | Current open candle start timestamp in the workflow's configured timezone (`±HH:MM`)     |
 
 #### Get Many Current Prices
 
@@ -78,23 +78,23 @@ Retrieves the latest traded market prices for up to **10 assets** in a single ba
 
 ##### Output Fields (per item)
 
-| Field | Type | Condition | Description |
-| --- | --- | --- | --- |
-| `symbol` | `string` | Always | Requested Bitget v3 symbol |
-| `category` | `string` | Always | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`) |
-| `market` | `string` | Always | Selected market key (e.g. `crypto`) |
-| `available` | `boolean` | Always | `true` if market data was retrieved, `false` if unavailable |
-| `message` | `string` | When `available: false` | Reason the asset could not be retrieved |
-| `price` | `number` | When `available: true` | Latest traded price (`lastPrice`) |
-| `timestamp` | `number` | When `available: true` | Ticker timestamp in Unix milliseconds |
-| `timestampIso` | `string` | When `available: true` | Ticker timestamp in ISO 8601 UTC format |
-| `timestampWorkflow` | `string` | When `available: true` | Ticker timestamp in the workflow's configured timezone (`±HH:MM`) |
-| `timeframe` | `string` | When `available: true` and **Include High & Low** is enabled | Selected timeframe key |
-| `bitgetInterval` | `string` | When `available: true` and **Include High & Low** is enabled | Interval sent to Bitget API v3 |
-| `high` | `number \| null` | When `available: true` and **Include High & Low** is enabled | Highest price reached in the current open candle |
-| `low` | `number \| null` | When `available: true` and **Include High & Low** is enabled | Lowest price reached in the current open candle |
-| `candleOpenTime` | `number \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in Unix milliseconds |
-| `candleOpenTimeIso` | `string \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in ISO 8601 UTC format |
+| Field                    | Type             | Condition                                                    | Description                                                                          |
+| ------------------------ | ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `symbol`                 | `string`         | Always                                                       | Requested Bitget v3 symbol                                                           |
+| `category`               | `string`         | Always                                                       | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`)                          |
+| `market`                 | `string`         | Always                                                       | Selected market key (e.g. `crypto`)                                                  |
+| `available`              | `boolean`        | Always                                                       | `true` if market data was retrieved, `false` if unavailable                          |
+| `message`                | `string`         | When `available: false`                                      | Reason the asset could not be retrieved                                              |
+| `price`                  | `number`         | When `available: true`                                       | Latest traded price (`lastPrice`)                                                    |
+| `timestamp`              | `number`         | When `available: true`                                       | Ticker timestamp in Unix milliseconds                                                |
+| `timestampIso`           | `string`         | When `available: true`                                       | Ticker timestamp in ISO 8601 UTC format                                              |
+| `timestampWorkflow`      | `string`         | When `available: true`                                       | Ticker timestamp in the workflow's configured timezone (`±HH:MM`)                    |
+| `timeframe`              | `string`         | When `available: true` and **Include High & Low** is enabled | Selected timeframe key                                                               |
+| `bitgetInterval`         | `string`         | When `available: true` and **Include High & Low** is enabled | Interval sent to Bitget API v3                                                       |
+| `high`                   | `number \| null` | When `available: true` and **Include High & Low** is enabled | Highest price reached in the current open candle                                     |
+| `low`                    | `number \| null` | When `available: true` and **Include High & Low** is enabled | Lowest price reached in the current open candle                                      |
+| `candleOpenTime`         | `number \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in Unix milliseconds                             |
+| `candleOpenTimeIso`      | `string \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in ISO 8601 UTC format                           |
 | `candleOpenTimeWorkflow` | `string \| null` | When `available: true` and **Include High & Low** is enabled | Current open candle start timestamp in the workflow's configured timezone (`±HH:MM`) |
 
 #### Get Last Closed Candle
@@ -109,25 +109,25 @@ Retrieves the most recently **closed** OHLCV candlestick for a selected asset an
 
 ##### Output Fields
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `symbol` | `string` | Bitget v3 symbol (e.g. `BTCUSDT`, `BTCPERP`) |
-| `category` | `string` | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`) |
-| `market` | `string` | Selected market key (e.g. `crypto`) |
-| `timeframe` | `string` | Selected timeframe key (e.g. `15m`, `1H`, `1D`) |
-| `bitgetInterval` | `string` | Interval sent to Bitget API v3 (e.g. `15m`, `1H`, `1Dutc`) |
-| `openTime` | `number` | Candle open timestamp in Unix milliseconds |
-| `closeTime` | `number` | Candle close timestamp in Unix milliseconds (`nextOpenTime - 1`) |
-| `openTimeIso` | `string` | Candle open timestamp in ISO 8601 UTC format |
-| `closeTimeIso` | `string` | Candle close timestamp in ISO 8601 UTC format |
-| `openTimeWorkflow` | `string` | Candle open timestamp in the workflow's configured timezone (`±HH:MM`) |
+| Field               | Type     | Description                                                             |
+| ------------------- | -------- | ----------------------------------------------------------------------- |
+| `symbol`            | `string` | Bitget v3 symbol (e.g. `BTCUSDT`, `BTCPERP`)                            |
+| `category`          | `string` | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`)             |
+| `market`            | `string` | Selected market key (e.g. `crypto`)                                     |
+| `timeframe`         | `string` | Selected timeframe key (e.g. `15m`, `1H`, `1D`)                         |
+| `bitgetInterval`    | `string` | Interval sent to Bitget API v3 (e.g. `15m`, `1H`, `1Dutc`)              |
+| `openTime`          | `number` | Candle open timestamp in Unix milliseconds                              |
+| `closeTime`         | `number` | Candle close timestamp in Unix milliseconds (`nextOpenTime - 1`)        |
+| `openTimeIso`       | `string` | Candle open timestamp in ISO 8601 UTC format                            |
+| `closeTimeIso`      | `string` | Candle close timestamp in ISO 8601 UTC format                           |
+| `openTimeWorkflow`  | `string` | Candle open timestamp in the workflow's configured timezone (`±HH:MM`)  |
 | `closeTimeWorkflow` | `string` | Candle close timestamp in the workflow's configured timezone (`±HH:MM`) |
-| `open` | `number` | Opening price |
-| `high` | `number` | Highest price |
-| `low` | `number` | Lowest price |
-| `close` | `number` | Closing price |
-| `baseVolume` | `number` | Trading volume in base currency |
-| `quoteVolume` | `number` | Trading volume in quote currency |
+| `open`              | `number` | Opening price                                                           |
+| `high`              | `number` | Highest price                                                           |
+| `low`               | `number` | Lowest price                                                            |
+| `close`             | `number` | Closing price                                                           |
+| `baseVolume`        | `number` | Trading volume in base currency                                         |
+| `quoteVolume`       | `number` | Trading volume in quote currency                                        |
 
 ---
 
@@ -152,18 +152,18 @@ Monitors up to **20 price alert rules** in real time over a single Bitget API v3
 
 ### Output Fields
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `ruleId` | `string` | Rule identifier (e.g. `alert-1`) |
-| `symbol` | `string` | Bitget v3 symbol that triggered the alert |
-| `category` | `string` | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`) |
-| `market` | `string` | Selected market key (e.g. `crypto`) |
-| `condition` | `string` | Triggered condition (`above` or `below`) |
-| `targetPrice` | `number` | Configured target price threshold |
-| `price` | `number` | Live price that triggered the alert |
-| `triggerMode` | `string` | Trigger mode (`crossing` or `once`) |
-| `timestamp` | `number` | Tick timestamp in Unix milliseconds |
-| `timestampIso` | `string` | Tick timestamp in ISO 8601 UTC format |
+| Field               | Type     | Description                                                     |
+| ------------------- | -------- | --------------------------------------------------------------- |
+| `ruleId`            | `string` | Rule identifier (e.g. `alert-1`)                                |
+| `symbol`            | `string` | Bitget v3 symbol that triggered the alert                       |
+| `category`          | `string` | Bitget v3 category (`SPOT`, `USDT-FUTURES`, `USDC-FUTURES`)     |
+| `market`            | `string` | Selected market key (e.g. `crypto`)                             |
+| `condition`         | `string` | Triggered condition (`above` or `below`)                        |
+| `targetPrice`       | `number` | Configured target price threshold                               |
+| `price`             | `number` | Live price that triggered the alert                             |
+| `triggerMode`       | `string` | Trigger mode (`crossing` or `once`)                             |
+| `timestamp`         | `number` | Tick timestamp in Unix milliseconds                             |
+| `timestampIso`      | `string` | Tick timestamp in ISO 8601 UTC format                           |
 | `timestampWorkflow` | `string` | Tick timestamp in the workflow's configured timezone (`±HH:MM`) |
 
 ## Compatibility
