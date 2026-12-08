@@ -23,6 +23,9 @@ No credentials are required. Both nodes in this package only access Bitget publi
 
 All timestamped outputs include both UTC ISO-8601 fields (`*Iso`) and workflow-timezone ISO-8601 fields (`*Workflow`) formatted using the workflow's configured timezone in n8n (via `this.getTimezone()`, defaulting to `UTC`, with millisecond precision and explicit numeric `±HH:MM` offset).
 
+> [!IMPORTANT]
+> **Read-only Executions view warning (`The value "..." is not supported!`)**: When inspecting past workflow runs in n8n's read-only **Executions** view, dynamically loaded dropdown fields (**Product Type**, **Quote Currency**, and **Asset**) may display a warning icon. This occurs because n8n does not execute `loadOptionsMethod` in the read-only Executions viewer (to avoid making live API calls when reviewing past runs), leaving the dropdown option list empty during UI validation. This warning is purely cosmetic, does **not** affect workflow execution or output data, and disappears when editing the node in the workflow editor.
+
 ---
 
 ## Bitget Public (Action Node)
